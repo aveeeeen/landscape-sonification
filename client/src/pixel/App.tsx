@@ -15,6 +15,7 @@ export function App() {
   const [facingMode, setFacingMode] = useState<FacingMode>('environment');
   const [cameraReady, setCameraReady] = useState(false);
   const [isSending, setIsSending] = useState(true);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [pixels, setPixels] = useState<PixelRGB[]>(() => createDefaultPixels());
   const [sendCount, setSendCount] = useState(0);
   const [lastSentAt, setLastSentAt] = useState<string>('--:--:--');
@@ -74,8 +75,8 @@ export function App() {
         const stream = await navigator.mediaDevices.getUserMedia({
           video: {
             facingMode: { ideal: facingMode },
-            width: { ideal: 640 },
-            height: { ideal: 480 },
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
           },
           audio: false,
         });
@@ -179,82 +180,147 @@ export function App() {
         ? 'status-dot active'
         : 'status-dot';
 
+  const shortStatusText =
+    errorMessage !== null
+      ? 'Error'
+      : isSending && cameraReady
+        ? 'Sending'
+        : 'Paused';
+
+  const detailStatusText =
+    errorMessage !== null
+      ? 'Error'
+      : isSending && cameraReady
+        ? 'Sending 1Hz'
+        : 'Paused';
+
   return (
-    <main className="pixel-app">
-      <header className="pixel-header">
-        <h1 className="pixel-title">樽見OTO鉄道 カメラ送信</h1>
-        <span className="status-badge">
-          <span className={statusDotClass} />
-          {errorMessage !== null
-            ? 'Error'
-            : isSending && cameraReady
-              ? 'Sending 1Hz'
-              : 'Paused'}
-        </span>
-      </header>
+    <main className="pixel-fullscreen">
+      <video ref={videoRef} className="camera-video" playsInline muted autoPlay />
 
-      {errorMessage !== null && <div className="error-banner">{errorMessage}</div>}
-
-      <div className="camera-stage">
-        <video ref={videoRef} className="camera-video" playsInline muted autoPlay />
-        <div className="sample-overlay">
-          {pixels.map((pixel, idx) => (
-            <div key={idx} className="sample-cell">
-              <div
-                className="sample-marker"
+      <div className="sample-overlay" aria-hidden="true">
+        {pixels.map((pixel, idx) => (
+          <div key={idx} className="sample-cell">
+            <div className="sample-target">
+              <span
+                className="sample-target-fill"
                 style={{ backgroundColor: rgbToCss(pixel) }}
               />
             </div>
-          ))}
-        </div>
+          </div>
+        ))}
       </div>
 
       <canvas ref={canvasRef} hidden />
 
-      <div className="controls-row">
-        <button
-          type="button"
-          className={isSending ? 'btn danger' : 'btn primary'}
-          disabled={!cameraReady}
-          onClick={() => setIsSending((prev) => !prev)}
-        >
-          {isSending ? '送信停止' : '送信開始'}
-        </button>
-        <button
-          type="button"
-          className="btn"
-          onClick={() =>
-            setFacingMode((prev) => (prev === 'environment' ? 'user' : 'environment'))
-          }
-        >
-          カメラ切替 ({facingMode === 'environment' ? '背面' : '前面'})
-        </button>
+      {errorMessage !== null && !menuOpen && (
+        <div className="floating-error" role="alert">
+          {errorMessage}
+        </div>
+      )}
+
+      <div className="bottom-left-status" aria-live="polite">
+        <span className={statusDotClass} />
+        <span className="status-text">{shortStatusText}</span>
       </div>
 
-      <section className="info-card">
-        <div className="info-row">
-          <span>送信回数</span>
-          <strong>{sendCount}</strong>
-        </div>
-        <div className="info-row">
-          <span>最終送信時刻</span>
-          <strong>{lastSentAt}</strong>
-        </div>
-        <div className="info-row">
-          <span>Wake Lock (スリープ防止)</span>
-          <strong>{wakeLockActive ? '有効' : '無効'}</strong>
-        </div>
-      </section>
+      <button
+        type="button"
+        className="meatball-button"
+        aria-label="メニューを開く"
+        aria-expanded={menuOpen}
+        onClick={() => setMenuOpen(true)}
+      >
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+          <circle cx="5" cy="12" r="2.1" fill="currentColor" />
+          <circle cx="12" cy="12" r="2.1" fill="currentColor" />
+          <circle cx="19" cy="12" r="2.1" fill="currentColor" />
+        </svg>
+      </button>
 
-      <div className="mini-grid" aria-label="Sampled 4x4 Grid">
-        {pixels.map((pixel, idx) => (
-          <div
-            key={idx}
-            className="mini-cell"
-            style={{ backgroundColor: rgbToCss(pixel) }}
-          />
-        ))}
-      </div>
+      {menuOpen && (
+        <div
+          className="menu-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="ステータスと設定"
+          onClick={() => setMenuOpen(false)}
+        >
+          <div className="menu-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="menu-header">
+              <div className="menu-status-heading">
+                <span className={statusDotClass} />
+                <span>{detailStatusText}</span>
+              </div>
+              <button
+                type="button"
+                className="close-button"
+                aria-label="閉じる"
+                onClick={() => setMenuOpen(false)}
+              >
+                ×
+              </button>
+            </div>
+
+            {errorMessage !== null && <div className="error-banner">{errorMessage}</div>}
+
+            <section className="info-card">
+              <div className="info-row">
+                <span>通信状態</span>
+                <strong>{detailStatusText}</strong>
+              </div>
+              <div className="info-row">
+                <span>送信回数</span>
+                <strong>{sendCount}</strong>
+              </div>
+              <div className="info-row">
+                <span>最終送信時刻</span>
+                <strong>{lastSentAt}</strong>
+              </div>
+              <div className="info-row">
+                <span>Wake Lock (スリープ防止)</span>
+                <strong>{wakeLockActive ? '有効' : '無効'}</strong>
+              </div>
+              <div className="info-row">
+                <span>カメラ</span>
+                <strong>{facingMode === 'environment' ? '背面' : '前面'}</strong>
+              </div>
+            </section>
+
+            <div className="mini-grid" aria-label="Sampled 4x4 Grid">
+              {pixels.map((pixel, idx) => (
+                <div
+                  key={idx}
+                  className="mini-cell"
+                  style={{ backgroundColor: rgbToCss(pixel) }}
+                />
+              ))}
+            </div>
+
+            <div className="controls-row">
+              <button
+                type="button"
+                className={isSending ? 'btn danger' : 'btn primary'}
+                disabled={!cameraReady}
+                onClick={() => setIsSending((prev) => !prev)}
+              >
+                {isSending ? '送信停止' : '送信開始'}
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() =>
+                  setFacingMode((prev) =>
+                    prev === 'environment' ? 'user' : 'environment',
+                  )
+                }
+              >
+                カメラ切替 ({facingMode === 'environment' ? '背面' : '前面'})
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

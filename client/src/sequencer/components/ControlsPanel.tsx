@@ -1,4 +1,4 @@
-import { NOTE_ROOTS, SCALE_TYPES } from '../../../../shared/music.js';
+import { NOTE_ROOTS, SCALE_TYPES, type StepDivision } from '../../../../shared/music.js';
 import type { NoteRoot, ScaleType } from '../../../../shared/types.js';
 import type { MidiPortInfo } from '../midi/webMidi.js';
 
@@ -10,6 +10,8 @@ interface ControlsPanelProps {
   syncClockWithStrudel: boolean;
   sendNotesToStrudel: boolean;
   mapSaturationToFm: boolean;
+  mapSaturationToSpeed: boolean;
+  stepDivision: StepDivision;
   internalSynthEnabled: boolean;
   midiSupported: boolean;
   midiInputs: MidiPortInfo[];
@@ -23,6 +25,7 @@ interface ControlsPanelProps {
   onToggleSyncClock: (next: boolean) => void;
   onToggleSendNotes: (next: boolean) => void;
   onToggleMapSaturation: (next: boolean) => void;
+  onToggleMapSaturationToSpeed: (next: boolean) => void;
   onToggleInternalSynth: (next: boolean) => void;
   onSelectInput: (id: string) => void;
   onSelectOutput: (id: string) => void;
@@ -59,6 +62,8 @@ export function ControlsPanel({
   syncClockWithStrudel,
   sendNotesToStrudel,
   mapSaturationToFm,
+  mapSaturationToSpeed,
+  stepDivision,
   internalSynthEnabled,
   midiSupported,
   midiInputs,
@@ -72,6 +77,7 @@ export function ControlsPanel({
   onToggleSyncClock,
   onToggleSendNotes,
   onToggleMapSaturation,
+  onToggleMapSaturationToSpeed,
   onToggleInternalSynth,
   onSelectInput,
   onSelectOutput,
@@ -93,6 +99,11 @@ export function ControlsPanel({
           label="Map Saturation to FM"
           checked={mapSaturationToFm}
           onChange={onToggleMapSaturation}
+        />
+        <ToggleRow
+          label="Map Saturation to Speed"
+          checked={mapSaturationToSpeed}
+          onChange={onToggleMapSaturationToSpeed}
         />
         <ToggleRow
           label="Internal Synth"
@@ -188,6 +199,9 @@ export function ControlsPanel({
                 className="tempo-input"
               />
               <span className="unit-label">BPM</span>
+              <span className="division-badge" title="Active step subdivision">
+                {stepDivision.label}
+              </span>
             </div>
           </div>
 

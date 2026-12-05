@@ -389,6 +389,15 @@ body {
   color: #b7bbc0;
 }
 
+.division-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #4e5054;
+  color: #f2f3f5;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
 .scale-selects {
   display: flex;
   gap: 8px;

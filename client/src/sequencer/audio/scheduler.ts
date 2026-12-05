@@ -18,11 +18,13 @@ export class SequencerScheduler {
   private mode: ClockMode = 'internal';
   private playing = false;
   private bpm = 120;
+  private stepSixteenths = 1;
   private currentStep = 0;
   private nextNoteTime = 0;
   private timerId: number | null = null;
 
   private pulseCount = 0;
+  private targetPulsesForStep = PULSES_PER_16TH_STEP;
   private pulseTimestamps: number[] = [];
 
   constructor(private readonly callbacks: SchedulerCallbacks) {}
@@ -33,6 +35,7 @@ export class SequencerScheduler {
     }
     this.mode = mode;
     this.pulseCount = 0;
+    this.targetPulsesForStep = PULSES_PER_16TH_STEP * this.stepSixteenths;
     this.pulseTimestamps = [];
     if (this.playing) {
       if (mode === 'internal') {
@@ -48,6 +51,10 @@ export class SequencerScheduler {
     this.bpm = Math.min(300, Math.max(20, bpm));
   }
 
+  setStepSixteenths(sixteenths: number): void {
+    this.stepSixteenths = Math.max(1, Math.round(sixteenths));
+  }
+
   isPlaying(): boolean {
     return this.playing;
   }
@@ -59,6 +66,7 @@ export class SequencerScheduler {
     this.playing = true;
     this.currentStep = 0;
     this.pulseCount = 0;
+    this.targetPulsesForStep = PULSES_PER_16TH_STEP * this.stepSixteenths;
     this.pulseTimestamps = [];
 
     if (this.mode === 'internal') {
@@ -71,12 +79,14 @@ export class SequencerScheduler {
     this.playing = false;
     this.stopInternalTimer();
     this.pulseCount = 0;
+    this.targetPulsesForStep = PULSES_PER_16TH_STEP * this.stepSixteenths;
     this.pulseTimestamps = [];
   }
 
   handleMidiStart(): void {
     this.currentStep = 0;
     this.pulseCount = 0;
+    this.targetPulsesForStep = PULSES_PER_16TH_STEP * this.stepSixteenths;
     this.pulseTimestamps = [];
     if (this.mode === 'midi-clock') {
       this.playing = true;
@@ -87,6 +97,7 @@ export class SequencerScheduler {
     if (this.mode === 'midi-clock') {
       this.playing = false;
       this.pulseCount = 0;
+      this.targetPulsesForStep = PULSES_PER_16TH_STEP * this.stepSixteenths;
     }
   }
 
@@ -117,12 +128,13 @@ export class SequencerScheduler {
       return;
     }
 
-    if (this.pulseCount % PULSES_PER_16TH_STEP === 0) {
-      const stepDurationSec = 60 / estimatedBpm / 4;
+    if (this.pulseCount === 0) {
       const stepIndex = this.currentStep;
       if (stepIndex === 0) {
         this.callbacks.onLoopStart();
       }
+      this.targetPulsesForStep = PULSES_PER_16TH_STEP * this.stepSixteenths;
+      const stepDurationSec = (60 / estimatedBpm / 4) * this.stepSixteenths;
       this.callbacks.onStep(
         stepIndex,
         this.callbacks.getAudioTime(),
@@ -131,7 +143,10 @@ export class SequencerScheduler {
       this.currentStep = (this.currentStep + 1) % PIXEL_COUNT;
     }
 
-    this.pulseCount = (this.pulseCount + 1) % PULSES_PER_16TH_STEP;
+    this.pulseCount += 1;
+    if (this.pulseCount >= this.targetPulsesForStep) {
+      this.pulseCount = 0;
+    }
   }
 
   private startInternalTimer(): void {
@@ -155,7 +170,6 @@ export class SequencerScheduler {
     }
 
     const now = this.callbacks.getAudioTime();
-    const stepDurationSec = 60 / this.bpm / 4;
 
     if (this.nextNoteTime < now - 0.5) {
       this.nextNoteTime = now + 0.02;
@@ -166,6 +180,7 @@ export class SequencerScheduler {
       if (stepIndex === 0) {
         this.callbacks.onLoopStart();
       }
+      const stepDurationSec = (60 / this.bpm / 4) * this.stepSixteenths;
       this.callbacks.onStep(stepIndex, this.nextNoteTime, stepDurationSec);
       this.nextNoteTime += stepDurationSec;
       this.currentStep = (this.currentStep + 1) % PIXEL_COUNT;

@@ -25,11 +25,36 @@ export function sample16Pixels(
     return null;
   }
 
-  const cropSize = Math.min(vw, vh);
-  const sx = (vw - cropSize) / 2;
-  const sy = (vh - cropSize) / 2;
+  const cw = video.clientWidth;
+  const ch = video.clientHeight;
+  let sx = 0;
+  let sy = 0;
+  let cropW = vw;
+  let cropH = vh;
 
-  ctx.drawImage(video, sx, sy, cropSize, cropSize, 0, 0, CANVAS_SIZE, CANVAS_SIZE);
+  if (cw > 0 && ch > 0) {
+    const videoAspect = vw / vh;
+    const displayAspect = cw / ch;
+    if (videoAspect > displayAspect) {
+      cropH = vh;
+      cropW = vh * displayAspect;
+      sx = (vw - cropW) / 2;
+      sy = 0;
+    } else {
+      cropW = vw;
+      cropH = vw / displayAspect;
+      sx = 0;
+      sy = (vh - cropH) / 2;
+    }
+  } else {
+    const cropSize = Math.min(vw, vh);
+    cropW = cropSize;
+    cropH = cropSize;
+    sx = (vw - cropSize) / 2;
+    sy = (vh - cropSize) / 2;
+  }
+
+  ctx.drawImage(video, sx, sy, cropW, cropH, 0, 0, CANVAS_SIZE, CANVAS_SIZE);
   const imageData = ctx.getImageData(0, 0, CANVAS_SIZE, CANVAS_SIZE).data;
 
   const pixels: PixelRGB[] = [];

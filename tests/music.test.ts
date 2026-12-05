@@ -3,9 +3,12 @@ import {
   NOTE_ROOTS,
   SCALE_INTERVALS,
   SCALE_TYPES,
+  STEP_DIVISIONS,
+  averageSaturation,
   midiToFrequency,
   midiToNoteName,
   pixelToMappedNote,
+  saturationToStepDivision,
 } from '../shared/music.js';
 
 describe('midiToNoteName & midiToFrequency', () => {
@@ -53,5 +56,35 @@ describe('pixelToMappedNote', () => {
         }
       }
     }
+  });
+});
+
+describe('averageSaturation & saturationToStepDivision', () => {
+  it('computes average saturation across pixels', () => {
+    expect(averageSaturation([])).toBe(0);
+    expect(
+      averageSaturation([
+        { r: 255, g: 0, b: 0 },
+        { r: 128, g: 128, b: 128 },
+      ]),
+    ).toBe(50);
+    expect(averageSaturation([{ r: 255, g: 0, b: 0 }])).toBe(100);
+    expect(averageSaturation([{ r: 200, g: 200, b: 200 }])).toBe(0);
+  });
+
+  it('maps high saturation to 1/16 and lower saturation progressively slower down to 1', () => {
+    expect(saturationToStepDivision(100)).toEqual({ label: '1/16', sixteenths: 1 });
+    expect(saturationToStepDivision(90)).toEqual({ label: '1/16', sixteenths: 1 });
+    expect(saturationToStepDivision(75)).toEqual({ label: '1/8', sixteenths: 2 });
+    expect(saturationToStepDivision(60)).toEqual({ label: '3/16', sixteenths: 3 });
+    expect(saturationToStepDivision(45)).toEqual({ label: '1/4', sixteenths: 4 });
+    expect(saturationToStepDivision(30)).toEqual({ label: '6/16', sixteenths: 6 });
+    expect(saturationToStepDivision(20)).toEqual({ label: '1/2', sixteenths: 8 });
+    expect(saturationToStepDivision(0)).toEqual({ label: '1', sixteenths: 16 });
+
+    expect(saturationToStepDivision(150)).toEqual(STEP_DIVISIONS[0]);
+    expect(saturationToStepDivision(-10)).toEqual(
+      STEP_DIVISIONS[STEP_DIVISIONS.length - 1],
+    );
   });
 });

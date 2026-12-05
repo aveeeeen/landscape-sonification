@@ -78,3 +78,39 @@ export function pixelToMappedNote(
     hsb,
   };
 }
+
+export interface StepDivision {
+  readonly label: '1/16' | '1/8' | '3/16' | '1/4' | '6/16' | '1/2' | '1';
+  readonly sixteenths: number;
+}
+
+export const STEP_DIVISIONS: readonly StepDivision[] = [
+  { label: '1/16', sixteenths: 1 },
+  { label: '1/8', sixteenths: 2 },
+  { label: '3/16', sixteenths: 3 },
+  { label: '1/4', sixteenths: 4 },
+  { label: '6/16', sixteenths: 6 },
+  { label: '1/2', sixteenths: 8 },
+  { label: '1', sixteenths: 16 },
+];
+
+export function averageSaturation(pixels: readonly PixelRGB[]): number {
+  if (pixels.length === 0) {
+    return 0;
+  }
+  let sum = 0;
+  for (const pixel of pixels) {
+    sum += rgbToHsb(pixel).s;
+  }
+  return sum / pixels.length;
+}
+
+export function saturationToStepDivision(avgSaturation: number): StepDivision {
+  const clamped = Math.min(100, Math.max(0, avgSaturation));
+  const normalized = 1 - clamped / 100;
+  const index = Math.min(
+    STEP_DIVISIONS.length - 1,
+    Math.floor(normalized * STEP_DIVISIONS.length),
+  );
+  return STEP_DIVISIONS[index]!;
+}

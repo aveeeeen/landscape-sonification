@@ -38,6 +38,8 @@ export function App() {
             syncClockWithStrudel={engine.syncClockWithStrudel}
             sendNotesToStrudel={engine.sendNotesToStrudel}
             mapSaturationToFm={engine.mapSaturationToFm}
+            mapSaturationToSpeed={engine.mapSaturationToSpeed}
+            stepDivision={engine.stepDivision}
             internalSynthEnabled={engine.internalSynthEnabled}
             midiSupported={engine.midiSupported}
             midiInputs={engine.midiInputs}
@@ -51,6 +53,7 @@ export function App() {
             onToggleSyncClock={engine.setSyncClockWithStrudel}
             onToggleSendNotes={engine.setSendNotesToStrudel}
             onToggleMapSaturation={engine.setMapSaturationToFm}
+            onToggleMapSaturationToSpeed={engine.setMapSaturationToSpeed}
             onToggleInternalSynth={engine.setInternalSynthEnabled}
             onSelectInput={engine.selectMidiInput}
             onSelectOutput={engine.selectMidiOutput}
