@@ -94,23 +94,16 @@ export const STEP_DIVISIONS: readonly StepDivision[] = [
   { label: '1', sixteenths: 16 },
 ];
 
-export function averageSaturation(pixels: readonly PixelRGB[]): number {
-  if (pixels.length === 0) {
-    return 0;
-  }
-  let sum = 0;
-  for (const pixel of pixels) {
-    sum += rgbToHsb(pixel).s;
-  }
-  return sum / pixels.length;
-}
-
-export function saturationToStepDivision(avgSaturation: number): StepDivision {
-  const clamped = Math.min(100, Math.max(0, avgSaturation));
+export function saturationToStepDivision(saturation: number): StepDivision {
+  const clamped = Math.min(100, Math.max(0, saturation));
   const normalized = 1 - clamped / 100;
   const index = Math.min(
     STEP_DIVISIONS.length - 1,
     Math.floor(normalized * STEP_DIVISIONS.length),
   );
   return STEP_DIVISIONS[index]!;
+}
+
+export function pixelToStepDivision(pixel: PixelRGB): StepDivision {
+  return saturationToStepDivision(rgbToHsb(pixel).s);
 }

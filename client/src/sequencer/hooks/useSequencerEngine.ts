@@ -2,10 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createDefaultPixels } from '../../../../shared/color.js';
 import {
   STEP_DIVISIONS,
-  averageSaturation,
   pixelToMappedNote,
-  saturationToStepDivision,
-  type StepDivision,
+  pixelToStepDivision,
 } from '../../../../shared/music.js';
 import type {
   EffectParams,
@@ -40,16 +38,6 @@ const DEFAULT_EFFECT_PARAMS: EffectParams = {
 
 const SIGNAL_TIMEOUT_MS = 3000;
 const MIDI_CLOCK_TIMEOUT_MS = 1000;
-
-function computeDivision(
-  pixelList: readonly PixelRGB[],
-  enabled: boolean,
-): StepDivision {
-  if (!enabled) {
-    return STEP_DIVISIONS[0]!;
-  }
-  return saturationToStepDivision(averageSaturation(pixelList));
-}
 
 export function useSequencerEngine() {
   const [pixels, setPixels] = useState<PixelRGB[]>(() => createDefaultPixels());
@@ -112,12 +100,20 @@ export function useSequencerEngine() {
 
     const scheduler = new SequencerScheduler({
       getAudioTime: () => synth.getCurrentTime(),
+      getStepSixteenths: (stepIndex) => {
+        if (!mapSatToSpeedRef.current) {
+          return 1;
+        }
+        const pixel = activePixelsRef.current[stepIndex];
+        if (pixel === undefined) {
+          return 1;
+        }
+        return pixelToStepDivision(pixel).sixteenths;
+      },
       onLoopStart: () => {
         const nextPixels = latestPixelsRef.current;
         activePixelsRef.current = nextPixels;
         setPixels(nextPixels);
-        const division = computeDivision(nextPixels, mapSatToSpeedRef.current);
-        scheduler.setStepSixteenths(division.sixteenths);
       },
       onSyncedBpm: (syncedBpm) => {
         setBpmState(syncedBpm);
@@ -285,11 +281,6 @@ export function useSequencerEngine() {
     }
   }, [sendNotesToStrudel]);
 
-  useEffect(() => {
-    const division = computeDivision(pixels, mapSaturationToSpeed);
-    schedulerRef.current?.setStepSixteenths(division.sixteenths);
-  }, [pixels, mapSaturationToSpeed]);
-
   const togglePlay = useCallback(async () => {
     const synth = synthRef.current;
     const scheduler = schedulerRef.current;
@@ -308,11 +299,6 @@ export function useSequencerEngine() {
       activePixelsRef.current = latestPixelsRef.current;
       setPixels(latestPixelsRef.current);
       setCurrentStep(0);
-      const division = computeDivision(
-        latestPixelsRef.current,
-        mapSatToSpeedRef.current,
-      );
-      scheduler.setStepSixteenths(division.sixteenths);
       scheduler.start();
       setIsPlaying(true);
     }
@@ -346,7 +332,9 @@ export function useSequencerEngine() {
 
   const currentPixel = pixels[currentStep] ?? pixels[0] ?? { r: 0, g: 0, b: 0 };
   const mappedCurrent = pixelToMappedNote(currentPixel, root, scale);
-  const stepDivision = computeDivision(pixels, mapSaturationToSpeed);
+  const stepDivision = mapSaturationToSpeed
+    ? pixelToStepDivision(currentPixel)
+    : STEP_DIVISIONS[0]!;
 
   const status: SequencerStatus = {
     isReceivingSignal,

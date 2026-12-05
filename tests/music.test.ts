@@ -4,10 +4,10 @@ import {
   SCALE_INTERVALS,
   SCALE_TYPES,
   STEP_DIVISIONS,
-  averageSaturation,
   midiToFrequency,
   midiToNoteName,
   pixelToMappedNote,
+  pixelToStepDivision,
   saturationToStepDivision,
 } from '../shared/music.js';
 
@@ -59,17 +59,20 @@ describe('pixelToMappedNote', () => {
   });
 });
 
-describe('averageSaturation & saturationToStepDivision', () => {
-  it('computes average saturation across pixels', () => {
-    expect(averageSaturation([])).toBe(0);
-    expect(
-      averageSaturation([
-        { r: 255, g: 0, b: 0 },
-        { r: 128, g: 128, b: 128 },
-      ]),
-    ).toBe(50);
-    expect(averageSaturation([{ r: 255, g: 0, b: 0 }])).toBe(100);
-    expect(averageSaturation([{ r: 200, g: 200, b: 200 }])).toBe(0);
+describe('pixelToStepDivision & saturationToStepDivision', () => {
+  it('maps each individual pixel saturation to its step division', () => {
+    expect(pixelToStepDivision({ r: 255, g: 0, b: 0 })).toEqual({
+      label: '1/16',
+      sixteenths: 1,
+    });
+    expect(pixelToStepDivision({ r: 200, g: 100, b: 100 })).toEqual({
+      label: '1/4',
+      sixteenths: 4,
+    });
+    expect(pixelToStepDivision({ r: 200, g: 200, b: 200 })).toEqual({
+      label: '1',
+      sixteenths: 16,
+    });
   });
 
   it('maps high saturation to 1/16 and lower saturation progressively slower down to 1', () => {
