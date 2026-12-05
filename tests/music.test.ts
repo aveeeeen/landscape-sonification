@@ -50,12 +50,19 @@ describe('pixelToMappedNote', () => {
         for (const pixel of samples) {
           const mapped = pixelToMappedNote(pixel, root, scale);
           expect(mapped.midiNote).not.toBeNull();
+          expect(mapped.midiNote).toBeGreaterThanOrEqual(48);
           expect(allowedPitchClasses.has(mapped.midiNote! % 12)).toBe(true);
           expect(mapped.velocity).toBeGreaterThanOrEqual(40);
           expect(mapped.velocity).toBeLessThanOrEqual(127);
         }
       }
     }
+  });
+
+  it('uses octave 3 (e.g. F3 = MIDI 53) as the minimum octave', () => {
+    const mapped = pixelToMappedNote({ r: 38, g: 0, b: 0 }, 'F', 'Maj-pent');
+    expect(mapped.midiNote).toBe(53);
+    expect(mapped.noteName).toBe('F3');
   });
 });
 

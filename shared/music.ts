@@ -26,8 +26,22 @@ export const SCALE_TYPES: readonly ScaleType[] = [
 export const SCALE_INTERVALS: Record<ScaleType, readonly number[]> = {
   Major: [0, 2, 4, 5, 7, 9, 11],
   Minor: [0, 2, 3, 5, 7, 8, 10],
-  'Maj-pent': [0, 2, 4, 7, 9],
-  'Min-pent': [0, 3, 5, 7, 10],
+  'Maj-pent': [
+    0, 2, 4, 7, 9,
+    0, 2, 4, 7, 9,
+    0, 2, 4, 7, 9,
+    0, 2, 4, 7, 9,
+    0, 2, 4, 7, 9,
+    0, 2, 4, 7, 9
+  ],
+  'Min-pent': [
+    0, 3, 5, 7, 10, 
+    0, 3, 5, 7, 10,
+    0, 3, 5, 7, 10, 
+    0, 3, 5, 7, 10,
+    0, 3, 5, 7, 10, 
+    0, 3, 5, 7, 10
+  ],
 };
 
 export const DEFAULT_REST_BRIGHTNESS_THRESHOLD = 10;
@@ -68,7 +82,7 @@ export function pixelToMappedNote(
   const octaveOffset = Math.min(2, Math.max(0, Math.floor(normalizedBri * 3)));
 
   const interval = intervals[degree] ?? 0;
-  const midiNote = 36 + safeRootIndex + octaveOffset * 12 + interval;
+  const midiNote = 48 + safeRootIndex + octaveOffset * 12 + interval;
   const velocity = Math.min(127, Math.max(40, Math.round(40 + (hsb.b / 100) * 87)));
 
   return {

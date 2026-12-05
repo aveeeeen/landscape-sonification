@@ -1,11 +1,54 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createDefaultPixels, rgbToCss } from '../../../shared/color.js';
 import type { PixelRGB } from '../../../shared/types.js';
-import { sample16Pixels } from './sampler.js';
+import {
+  loadCameraSettings,
+  saveCameraSettings,
+  type PersistedCameraSettings,
+} from './cameraSettings.js';
+import {
+  MAX_GRID_SCALE,
+  MIN_GRID_SCALE,
+  sample16Pixels,
+} from './sampler.js';
 
 type FacingMode = 'environment' | 'user';
+type ZoomMode = 'hardware' | 'digital';
+
+interface ZoomRange {
+  min: number;
+  max: number;
+  step: number;
+}
+
+interface ZoomCapability {
+  min?: number;
+  max?: number;
+  step?: number;
+}
+
+type ExtendedCapabilities = MediaTrackCapabilities & {
+  zoom?: ZoomCapability;
+};
+
+type ExtendedConstraintSet = MediaTrackConstraintSet & {
+  zoom?: number;
+};
+
+const DIGITAL_ZOOM_RANGE: ZoomRange = { min: 1.0, max: 4.0, step: 0.1 };
+
+function clampZoom(value: number, range: ZoomRange): number {
+  const clamped = Math.min(range.max, Math.max(range.min, value));
+  return Math.round(clamped * 10) / 10;
+}
 
 export function App() {
+  const initialSettingsRef = useRef<PersistedCameraSettings | null>(null);
+  if (initialSettingsRef.current === null) {
+    initialSettingsRef.current = loadCameraSettings();
+  }
+  const initial = initialSettingsRef.current;
+
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -21,6 +64,22 @@ export function App() {
   const [lastSentAt, setLastSentAt] = useState<string>('--:--:--');
   const [wakeLockActive, setWakeLockActive] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const [zoomMode, setZoomMode] = useState<ZoomMode>('digital');
+  const [zoomRange, setZoomRange] = useState<ZoomRange>(DIGITAL_ZOOM_RANGE);
+  const [zoom, setZoom] = useState<number>(initial.zoom);
+  const [gridScale, setGridScale] = useState<number>(initial.gridScale);
+
+  const zoomRef = useRef(zoom);
+  const zoomModeRef = useRef(zoomMode);
+  const gridScaleRef = useRef(gridScale);
+  zoomRef.current = zoom;
+  zoomModeRef.current = zoomMode;
+  gridScaleRef.current = gridScale;
+
+  useEffect(() => {
+    saveCameraSettings({ zoom, gridScale });
+  }, [zoom, gridScale]);
 
   const acquireWakeLock = useCallback(async () => {
     if (!('wakeLock' in navigator)) {
@@ -89,6 +148,51 @@ export function App() {
         }
 
         streamRef.current = stream;
+
+        const videoTrack = stream.getVideoTracks()[0];
+        if (videoTrack !== undefined && typeof videoTrack.getCapabilities === 'function') {
+          const capabilities = videoTrack.getCapabilities() as ExtendedCapabilities;
+          const capZoom = capabilities.zoom;
+          if (
+            capZoom !== undefined &&
+            typeof capZoom.min === 'number' &&
+            typeof capZoom.max === 'number' &&
+            Number.isFinite(capZoom.min) &&
+            Number.isFinite(capZoom.max) &&
+            capZoom.max > capZoom.min
+          ) {
+            const nextRange: ZoomRange = {
+              min: capZoom.min,
+              max: Math.min(8, capZoom.max),
+              step:
+                typeof capZoom.step === 'number' && capZoom.step > 0
+                  ? Math.max(0.1, capZoom.step)
+                  : 0.1,
+            };
+            const clamped = clampZoom(zoomRef.current, nextRange);
+            try {
+              await videoTrack.applyConstraints({
+                advanced: [{ zoom: clamped } as ExtendedConstraintSet],
+              });
+              setZoomMode('hardware');
+              setZoomRange(nextRange);
+              setZoom(clamped);
+            } catch {
+              setZoomMode('digital');
+              setZoomRange(DIGITAL_ZOOM_RANGE);
+              setZoom((prev) => clampZoom(prev, DIGITAL_ZOOM_RANGE));
+            }
+          } else {
+            setZoomMode('digital');
+            setZoomRange(DIGITAL_ZOOM_RANGE);
+            setZoom((prev) => clampZoom(prev, DIGITAL_ZOOM_RANGE));
+          }
+        } else {
+          setZoomMode('digital');
+          setZoomRange(DIGITAL_ZOOM_RANGE);
+          setZoom((prev) => clampZoom(prev, DIGITAL_ZOOM_RANGE));
+        }
+
         const video = videoRef.current;
         if (video !== null) {
           video.srcObject = stream;
@@ -120,6 +224,26 @@ export function App() {
   }, [facingMode, acquireWakeLock]);
 
   useEffect(() => {
+    if (!cameraReady || zoomMode !== 'hardware') {
+      return;
+    }
+    const videoTrack = streamRef.current?.getVideoTracks()[0];
+    if (videoTrack === undefined) {
+      return;
+    }
+
+    void videoTrack
+      .applyConstraints({
+        advanced: [{ zoom } as ExtendedConstraintSet],
+      })
+      .catch(() => {
+        setZoomMode('digital');
+        setZoomRange(DIGITAL_ZOOM_RANGE);
+        setZoom((prev) => clampZoom(prev, DIGITAL_ZOOM_RANGE));
+      });
+  }, [cameraReady, zoomMode, zoom]);
+
+  useEffect(() => {
     if (!cameraReady || !isSending) {
       return;
     }
@@ -134,7 +258,10 @@ export function App() {
         return;
       }
 
-      const sampled = sample16Pixels(video, canvas);
+      const sampled = sample16Pixels(video, canvas, {
+        digitalZoom: zoomModeRef.current === 'digital' ? zoomRef.current : 1,
+        gridScale: gridScaleRef.current,
+      });
       if (sampled === null) {
         return;
       }
@@ -194,17 +321,45 @@ export function App() {
         ? 'Sending 1Hz'
         : 'Paused';
 
+  const targetSizePx = Math.round(16 + gridScale * 14);
+  const fillSizePx = Math.max(6, Math.round(targetSizePx * 0.46));
+
   return (
     <main className="pixel-fullscreen">
-      <video ref={videoRef} className="camera-video" playsInline muted autoPlay />
+      <video
+        ref={videoRef}
+        className="camera-video"
+        style={
+          zoomMode === 'digital' && zoom > 1
+            ? { transform: `scale(${zoom})` }
+            : undefined
+        }
+        playsInline
+        muted
+        autoPlay
+      />
 
-      <div className="sample-overlay" aria-hidden="true">
+      <div
+        className="sample-overlay"
+        aria-hidden="true"
+        style={{
+          width: `${gridScale * 100}%`,
+          height: `${gridScale * 100}%`,
+        }}
+      >
         {pixels.map((pixel, idx) => (
           <div key={idx} className="sample-cell">
-            <div className="sample-target">
+            <div
+              className="sample-target"
+              style={{ width: `${targetSizePx}px`, height: `${targetSizePx}px` }}
+            >
               <span
                 className="sample-target-fill"
-                style={{ backgroundColor: rgbToCss(pixel) }}
+                style={{
+                  width: `${fillSizePx}px`,
+                  height: `${fillSizePx}px`,
+                  backgroundColor: rgbToCss(pixel),
+                }}
               />
             </div>
           </div>
@@ -263,6 +418,40 @@ export function App() {
             </div>
 
             {errorMessage !== null && <div className="error-banner">{errorMessage}</div>}
+
+            <section className="info-card">
+              <label className="slider-control">
+                <div className="slider-header">
+                  <span>カメラズーム ({zoomMode === 'hardware' ? 'カメラ' : 'デジタル'})</span>
+                  <strong>{zoom.toFixed(1)}x</strong>
+                </div>
+                <input
+                  type="range"
+                  min={zoomRange.min}
+                  max={zoomRange.max}
+                  step={zoomRange.step}
+                  value={zoom}
+                  onChange={(e) => setZoom(Number(e.target.value))}
+                  className="pixel-slider"
+                />
+              </label>
+
+              <label className="slider-control">
+                <div className="slider-header">
+                  <span>サンプリング縮尺</span>
+                  <strong>{Math.round(gridScale * 100)}%</strong>
+                </div>
+                <input
+                  type="range"
+                  min={MIN_GRID_SCALE}
+                  max={MAX_GRID_SCALE}
+                  step={0.05}
+                  value={gridScale}
+                  onChange={(e) => setGridScale(Number(e.target.value))}
+                  className="pixel-slider"
+                />
+              </label>
+            </section>
 
             <section className="info-card">
               <div className="info-row">
