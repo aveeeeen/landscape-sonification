@@ -75,14 +75,20 @@ describe('pixelToStepDivision & saturationToStepDivision', () => {
     });
   });
 
-  it('maps high saturation to 1/16 and lower saturation progressively slower down to 1', () => {
+  it('maps high saturation to 1/16 and lower saturation progressively slower down to 1 across 5 divisions', () => {
+    expect(STEP_DIVISIONS.map((d) => d.label)).toEqual([
+      '1/16',
+      '1/8',
+      '1/4',
+      '1/2',
+      '1',
+    ]);
     expect(saturationToStepDivision(100)).toEqual({ label: '1/16', sixteenths: 1 });
-    expect(saturationToStepDivision(90)).toEqual({ label: '1/16', sixteenths: 1 });
-    expect(saturationToStepDivision(75)).toEqual({ label: '1/8', sixteenths: 2 });
-    expect(saturationToStepDivision(60)).toEqual({ label: '3/16', sixteenths: 3 });
-    expect(saturationToStepDivision(45)).toEqual({ label: '1/4', sixteenths: 4 });
-    expect(saturationToStepDivision(30)).toEqual({ label: '6/16', sixteenths: 6 });
-    expect(saturationToStepDivision(20)).toEqual({ label: '1/2', sixteenths: 8 });
+    expect(saturationToStepDivision(85)).toEqual({ label: '1/16', sixteenths: 1 });
+    expect(saturationToStepDivision(70)).toEqual({ label: '1/8', sixteenths: 2 });
+    expect(saturationToStepDivision(50)).toEqual({ label: '1/4', sixteenths: 4 });
+    expect(saturationToStepDivision(30)).toEqual({ label: '1/2', sixteenths: 8 });
+    expect(saturationToStepDivision(10)).toEqual({ label: '1', sixteenths: 16 });
     expect(saturationToStepDivision(0)).toEqual({ label: '1', sixteenths: 16 });
 
     expect(saturationToStepDivision(150)).toEqual(STEP_DIVISIONS[0]);

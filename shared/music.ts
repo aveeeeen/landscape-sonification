@@ -80,16 +80,14 @@ export function pixelToMappedNote(
 }
 
 export interface StepDivision {
-  readonly label: '1/16' | '1/8' | '3/16' | '1/4' | '6/16' | '1/2' | '1';
+  readonly label: '1/16' | '1/8' | '1/4' | '1/2' | '1';
   readonly sixteenths: number;
 }
 
 export const STEP_DIVISIONS: readonly StepDivision[] = [
   { label: '1/16', sixteenths: 1 },
   { label: '1/8', sixteenths: 2 },
-  { label: '3/16', sixteenths: 3 },
   { label: '1/4', sixteenths: 4 },
-  { label: '6/16', sixteenths: 6 },
   { label: '1/2', sixteenths: 8 },
   { label: '1', sixteenths: 16 },
 ];

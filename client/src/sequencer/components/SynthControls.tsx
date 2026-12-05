@@ -31,8 +31,8 @@ const ADSR_PARAMS: VerticalParam[] = [
 
 const FM_PARAMS: HorizontalParam[] = [
   { key: 'stereo', label: 'stereo', min: 0.0, max: 1.0, step: 0.01, decimals: 2 },
-  { key: 'index', label: 'index', min: 0.0, max: 20.0, step: 0.1, decimals: 1 },
-  { key: 'ratio', label: 'ratio', min: 0.5, max: 12.0, step: 0.1, decimals: 1 },
+  { key: 'index', label: 'index', min: 1, max: 128, step: 1, decimals: 0 },
+  { key: 'ratio', label: 'ratio', min: 0.5, max: 12.0, step: 0.5, decimals: 1 },
   { key: 'indexAttack', label: 'atk(idx)', min: 0.005, max: 2.0, step: 0.01, decimals: 2 },
   { key: 'indexDecay', label: 'dec(idx)', min: 0.01, max: 5.0, step: 0.05, decimals: 1 },
   { key: 'indexSustain', label: 'sus(idx)', min: 0.0, max: 1.0, step: 0.01, decimals: 2 },

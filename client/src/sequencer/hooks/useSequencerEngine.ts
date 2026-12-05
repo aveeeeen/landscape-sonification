@@ -17,29 +17,22 @@ import type {
 import { StereoFmSynth } from '../audio/fmSynth.js';
 import { SequencerScheduler } from '../audio/scheduler.js';
 import { WebMidiBridge, type MidiPortInfo } from '../midi/webMidi.js';
-
-const DEFAULT_SYNTH_PARAMS: SynthParams = {
-  attack: 0.01,
-  decay: 0.01,
-  sustain: 0.0,
-  release: 0.01,
-  stereo: 0.0,
-  index: 1.0,
-  ratio: 2.0,
-  indexAttack: 0.3,
-  indexDecay: 4.0,
-  indexSustain: 1.0,
-};
-
-const DEFAULT_EFFECT_PARAMS: EffectParams = {
-  reverbWet: 0.21,
-  reverbDecay: 1.2,
-};
+import {
+  loadSequencerSettings,
+  saveSequencerSettings,
+  type PersistedSequencerSettings,
+} from '../storage/settingsStorage.js';
 
 const SIGNAL_TIMEOUT_MS = 3000;
 const MIDI_CLOCK_TIMEOUT_MS = 1000;
 
 export function useSequencerEngine() {
+  const initialSettingsRef = useRef<PersistedSequencerSettings | null>(null);
+  if (initialSettingsRef.current === null) {
+    initialSettingsRef.current = loadSequencerSettings();
+  }
+  const initial = initialSettingsRef.current;
+
   const [pixels, setPixels] = useState<PixelRGB[]>(() => createDefaultPixels());
   const latestPixelsRef = useRef<PixelRGB[]>(pixels);
   const activePixelsRef = useRef<PixelRGB[]>(pixels);
@@ -49,19 +42,33 @@ export function useSequencerEngine() {
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentStep, setCurrentStep] = useState(0);
-  const [bpm, setBpmState] = useState(120);
-  const [root, setRoot] = useState<NoteRoot>('F');
-  const [scale, setScale] = useState<ScaleType>('Maj-pent');
+  const [bpm, setBpmState] = useState(initial.bpm);
+  const [root, setRoot] = useState<NoteRoot>(initial.root);
+  const [scale, setScale] = useState<ScaleType>(initial.scale);
 
-  const [syncClockWithStrudel, setSyncClockWithStrudel] = useState(false);
-  const [sendNotesToStrudel, setSendNotesToStrudel] = useState(false);
-  const [mapSaturationToFm, setMapSaturationToFm] = useState(false);
-  const [mapSaturationToSpeed, setMapSaturationToSpeed] = useState(true);
-  const [internalSynthEnabled, setInternalSynthEnabled] = useState(true);
+  const [syncClockWithStrudel, setSyncClockWithStrudel] = useState(
+    initial.syncClockWithStrudel,
+  );
+  const [sendNotesToStrudel, setSendNotesToStrudel] = useState(
+    initial.sendNotesToStrudel,
+  );
+  const [mapSaturationToFm, setMapSaturationToFm] = useState(
+    initial.mapSaturationToFm,
+  );
+  const [mapSaturationToSpeed, setMapSaturationToSpeed] = useState(
+    initial.mapSaturationToSpeed,
+  );
+  const [internalSynthEnabled, setInternalSynthEnabled] = useState(
+    initial.internalSynthEnabled,
+  );
   const [isClockSynced, setIsClockSynced] = useState(false);
 
-  const [synthParams, setSynthParamsState] = useState<SynthParams>(DEFAULT_SYNTH_PARAMS);
-  const [effectParams, setEffectParamsState] = useState<EffectParams>(DEFAULT_EFFECT_PARAMS);
+  const [synthParams, setSynthParamsState] = useState<SynthParams>(
+    initial.synthParams,
+  );
+  const [effectParams, setEffectParamsState] = useState<EffectParams>(
+    initial.effectParams,
+  );
 
   const [midiSupported, setMidiSupported] = useState(true);
   const [midiInputs, setMidiInputs] = useState<MidiPortInfo[]>([]);
@@ -88,7 +95,10 @@ export function useSequencerEngine() {
   const uiTimersRef = useRef<number[]>([]);
 
   if (synthRef.current === null) {
-    synthRef.current = new StereoFmSynth(DEFAULT_SYNTH_PARAMS, DEFAULT_EFFECT_PARAMS);
+    synthRef.current = new StereoFmSynth(
+      initial.synthParams,
+      initial.effectParams,
+    );
   }
   if (midiRef.current === null) {
     midiRef.current = new WebMidiBridge();
@@ -97,6 +107,7 @@ export function useSequencerEngine() {
   useEffect(() => {
     const synth = synthRef.current!;
     const midi = midiRef.current!;
+    const bootSettings = initialSettingsRef.current!;
 
     const scheduler = new SequencerScheduler({
       getAudioTime: () => synth.getCurrentTime(),
@@ -163,6 +174,11 @@ export function useSequencerEngine() {
         }
       },
     });
+    scheduler.setBpm(bootSettings.bpm);
+    scheduler.setMode(
+      bootSettings.syncClockWithStrudel ? 'midi-clock' : 'internal',
+    );
+    synth.setMuted(!bootSettings.internalSynthEnabled);
     schedulerRef.current = scheduler;
 
     midi.setCallbacks({
@@ -280,6 +296,32 @@ export function useSequencerEngine() {
       midiRef.current?.allNotesOff();
     }
   }, [sendNotesToStrudel]);
+
+  useEffect(() => {
+    saveSequencerSettings({
+      bpm,
+      root,
+      scale,
+      syncClockWithStrudel,
+      sendNotesToStrudel,
+      mapSaturationToFm,
+      mapSaturationToSpeed,
+      internalSynthEnabled,
+      synthParams,
+      effectParams,
+    });
+  }, [
+    bpm,
+    root,
+    scale,
+    syncClockWithStrudel,
+    sendNotesToStrudel,
+    mapSaturationToFm,
+    mapSaturationToSpeed,
+    internalSynthEnabled,
+    synthParams,
+    effectParams,
+  ]);
 
   const togglePlay = useCallback(async () => {
     const synth = synthRef.current;
